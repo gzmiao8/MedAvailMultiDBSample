@@ -1,19 +1,15 @@
-using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using MedAvail.Common;
+using Npgsql;
 
 namespace MedAvail.TestRunner.Configuration;
 
 /// <summary>
-/// Builds per-database connection strings from configuration.
-///
-/// Values resolve through the standard configuration chain set up in Program.cs:
-/// appsettings.json (placeholders) -> user-secrets -> environment variables.
-/// Real credentials are NEVER stored in committed files; set them with:
+/// Builds per-database PostgreSQL connection strings from configuration.
+/// Set credentials via user-secrets or environment variables:
 ///   dotnet user-secrets set "Sql:Server"   "myhost"
 ///   dotnet user-secrets set "Sql:UserId"   "myuser"
 ///   dotnet user-secrets set "Sql:Password" "mypassword"
-/// or via environment variables (e.g. Sql__Server, Sql__Password).
 /// </summary>
 public sealed class ConfigurationConnectionStringProvider : IConnectionStringProvider
 {
@@ -28,22 +24,20 @@ public sealed class ConfigurationConnectionStringProvider : IConnectionStringPro
         var server = Require(sql, "Server");
         var userId = Require(sql, "UserId");
         var password = Require(sql, "Password");
-        var port = sql.GetValue<int?>("Port") ?? 1433;
-        var trustCert = sql.GetValue<bool?>("TrustServerCertificate") ?? true;
+        var port = sql.GetValue<int?>("Port") ?? 5432;
 
         var databaseName = sql.GetSection("Databases")[database.ToString()]
             ?? throw new InvalidOperationException(
                 $"No database name configured for Sql:Databases:{database}.");
 
-        var builder = new SqlConnectionStringBuilder
+        var builder = new NpgsqlConnectionStringBuilder
         {
-            DataSource = $"{server},{port}",
-            InitialCatalog = databaseName,
-            UserID = userId,
+            Host = server,
+            Port = port,
+            Database = databaseName,
+            Username = userId,
             Password = password,
-            TrustServerCertificate = trustCert,
-            // keeps the sample responsive when the placeholder server is unreachable
-            ConnectTimeout = 15
+            Timeout = 15
         };
 
         return builder.ConnectionString;

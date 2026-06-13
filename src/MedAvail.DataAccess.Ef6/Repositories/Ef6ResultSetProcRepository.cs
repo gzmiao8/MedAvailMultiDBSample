@@ -1,5 +1,5 @@
 using System.Data.Entity;
-using System.Data.SqlClient;
+using Npgsql;
 using System.Linq;
 using MedAvail.Common;
 
@@ -7,9 +7,9 @@ namespace MedAvail.DataAccess.Ef6.Repositories
 {
     /// <summary>
     /// EF6 invocation of the result-set-returning proc
-    /// dbo.GenerateMockPackageMovementXML (MedAvailDB / Core). EF6 runs a
+    /// generate_mock_package_movement_xml (MedAvailDB / Core). EF6 runs a
     /// result-returning proc via Database.SqlQuery&lt;T&gt;; the proc returns a
-    /// single (XML) column, read here as string.
+    /// single column, read here as string.
     /// </summary>
     public sealed class Ef6ResultSetProcRepository
     {
@@ -24,9 +24,9 @@ namespace MedAvail.DataAccess.Ef6.Repositories
 
             var rows = ctx.Database
                 .SqlQuery<string>(
-                    "EXEC dbo.GenerateMockPackageMovementXML @p0, @p1",
-                    new SqlParameter("@p0", medCenterSerialNumber),
-                    new SqlParameter("@p1", packagesPerLoadSlot))
+                    "SELECT * FROM generate_mock_package_movement_xml(@p0, @p1)",
+                    new NpgsqlParameter("@p0", medCenterSerialNumber),
+                    new NpgsqlParameter("@p1", packagesPerLoadSlot))
                 .ToList();
 
             return new StoredProcResultInfo

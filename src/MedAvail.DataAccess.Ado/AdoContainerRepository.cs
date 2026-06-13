@@ -1,6 +1,6 @@
 using System;
 using System.Data;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 using MedAvail.Common;
 using MedAvail.Common.Models;
 using MedAvail.Common.Repositories;
@@ -8,7 +8,7 @@ using MedAvail.Common.Repositories;
 namespace MedAvail.DataAccess.Ado
 {
     /// <summary>
-    /// ADO.NET access to dbo.container via the CreateContainer / ModifyContainer
+    /// ADO.NET access to container via the CreateContainer / ModifyContainer
     /// stored procedures (CommandType.StoredProcedure). Both procs SELECT the
     /// affected row back, which we read from the result set.
     /// </summary>
@@ -23,14 +23,14 @@ namespace MedAvail.DataAccess.Ado
             using var conn = OpenConnection();
             using var cmd = conn.CreateCommand();
             cmd.CommandType = CommandType.StoredProcedure;
-            cmd.CommandText = "dbo.CreateContainer";
-            cmd.Parameters.Add(Param("@shape", SqlDbType.Int, shape));
-            cmd.Parameters.Add(Param("@length", SqlDbType.Decimal, length));
-            cmd.Parameters.Add(Param("@width", SqlDbType.Decimal, width));
-            cmd.Parameters.Add(Param("@height", SqlDbType.Decimal, height));
-            cmd.Parameters.Add(Param("@changed_by", SqlDbType.NVarChar, changedBy));
-            cmd.Parameters.Add(Param("@container_type", SqlDbType.Int, (object?)containerType));
-            cmd.Parameters.Add(Param("@description", SqlDbType.NVarChar, (object?)description));
+            cmd.CommandText = "createcontainer";
+            cmd.Parameters.Add(Param("@shape", shape));
+            cmd.Parameters.Add(Param("@length", length));
+            cmd.Parameters.Add(Param("@width", width));
+            cmd.Parameters.Add(Param("@height", height));
+            cmd.Parameters.Add(Param("@changed_by", changedBy));
+            cmd.Parameters.Add(Param("@container_type", (object?)containerType));
+            cmd.Parameters.Add(Param("@description", (object?)description));
 
             using var reader = cmd.ExecuteReader();
             if (!reader.Read())
@@ -44,15 +44,15 @@ namespace MedAvail.DataAccess.Ado
             using var conn = OpenConnection();
             using var cmd = conn.CreateCommand();
             cmd.CommandType = CommandType.StoredProcedure;
-            cmd.CommandText = "dbo.ModifyContainer";
-            cmd.Parameters.Add(Param("@container_id", SqlDbType.NVarChar, containerId));
-            cmd.Parameters.Add(Param("@shape", SqlDbType.Int, shape));
-            cmd.Parameters.Add(Param("@length", SqlDbType.Decimal, length));
-            cmd.Parameters.Add(Param("@width", SqlDbType.Decimal, width));
-            cmd.Parameters.Add(Param("@height", SqlDbType.Decimal, height));
-            cmd.Parameters.Add(Param("@changed_by", SqlDbType.NVarChar, changedBy));
-            cmd.Parameters.Add(Param("@container_type", SqlDbType.Int, (object?)containerType));
-            cmd.Parameters.Add(Param("@description", SqlDbType.NVarChar, (object?)description));
+            cmd.CommandText = "modifycontainer";
+            cmd.Parameters.Add(Param("@container_id", containerId));
+            cmd.Parameters.Add(Param("@shape", shape));
+            cmd.Parameters.Add(Param("@length", length));
+            cmd.Parameters.Add(Param("@width", width));
+            cmd.Parameters.Add(Param("@height", height));
+            cmd.Parameters.Add(Param("@changed_by", changedBy));
+            cmd.Parameters.Add(Param("@container_type", (object?)containerType));
+            cmd.Parameters.Add(Param("@description", (object?)description));
 
             using var reader = cmd.ExecuteReader();
             if (!reader.Read())
@@ -67,8 +67,8 @@ namespace MedAvail.DataAccess.Ado
             cmd.CommandText =
                 "SELECT container_id, description, shape, length, width, height, " +
                 "package_definition_type_id, changed_by, changed_on " +
-                "FROM dbo.container WHERE container_id = @id;";
-            cmd.Parameters.Add(Param("@id", SqlDbType.NVarChar, containerId));
+                "FROM container WHERE container_id = @id;";
+            cmd.Parameters.Add(Param("@id", containerId));
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? MapFromContainerTable(reader) : null;
         }
@@ -77,8 +77,8 @@ namespace MedAvail.DataAccess.Ado
         {
             using var conn = OpenConnection();
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = "DELETE FROM dbo.container WHERE container_id = @id;";
-            cmd.Parameters.Add(Param("@id", SqlDbType.NVarChar, containerId));
+            cmd.CommandText = "DELETE FROM container WHERE container_id = @id;";
+            cmd.Parameters.Add(Param("@id", containerId));
             return cmd.ExecuteNonQuery();
         }
 
@@ -86,19 +86,19 @@ namespace MedAvail.DataAccess.Ado
         {
             using var conn = OpenConnection();
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = "SELECT TOP 1 shape_id FROM dbo.lookup_package_shape ORDER BY shape_id;";
+            cmd.CommandText = "SELECT shape_id FROM lookup_package_shape ORDER BY shape_id NULLS FIRST LIMIT 1;";
             var result = cmd.ExecuteScalar();
             return result is null or DBNull ? null : Convert.ToInt32(result);
         }
 
-        // CreateContainer SELECTs from its @inserted table variable (column set
+        // CreateContainer SELECTs from its inserted table variable (column set
         // matches the container table, in declared order).
-        private static ContainerDto MapFromResult(SqlDataReader r) => ReadByName(r);
+        private static ContainerDto MapFromResult(NpgsqlDataReader r) => ReadByName(r);
 
         // ModifyContainer / GetById SELECT from the container table.
-        private static ContainerDto MapFromContainerTable(SqlDataReader r) => ReadByName(r);
+        private static ContainerDto MapFromContainerTable(NpgsqlDataReader r) => ReadByName(r);
 
-        private static ContainerDto ReadByName(SqlDataReader r)
+        private static ContainerDto ReadByName(NpgsqlDataReader r)
         {
             return new ContainerDto
             {
@@ -116,7 +116,7 @@ namespace MedAvail.DataAccess.Ado
             };
         }
 
-        private static bool HasColumn(SqlDataReader r, string name)
+        private static bool HasColumn(NpgsqlDataReader r, string name)
         {
             for (var i = 0; i < r.FieldCount; i++)
                 if (string.Equals(r.GetName(i), name, StringComparison.OrdinalIgnoreCase))
@@ -124,26 +124,26 @@ namespace MedAvail.DataAccess.Ado
             return false;
         }
 
-        private static string GetString(SqlDataReader r, string name)
+        private static string GetString(NpgsqlDataReader r, string name)
         {
             var o = r.GetOrdinal(name);
             return r.IsDBNull(o) ? string.Empty : r.GetValue(o).ToString() ?? string.Empty;
         }
 
-        private static string? GetNullableStringByName(SqlDataReader r, string name)
+        private static string? GetNullableStringByName(NpgsqlDataReader r, string name)
         {
             if (!HasColumn(r, name)) return null;
             var o = r.GetOrdinal(name);
             return r.IsDBNull(o) ? null : r.GetValue(o).ToString();
         }
 
-        private static int GetInt(SqlDataReader r, string name)
+        private static int GetInt(NpgsqlDataReader r, string name)
         {
             var o = r.GetOrdinal(name);
             return r.IsDBNull(o) ? 0 : Convert.ToInt32(r.GetValue(o));
         }
 
-        private static decimal GetDecimal(SqlDataReader r, string name)
+        private static decimal GetDecimal(NpgsqlDataReader r, string name)
         {
             var o = r.GetOrdinal(name);
             return r.IsDBNull(o) ? 0m : Convert.ToDecimal(r.GetValue(o));

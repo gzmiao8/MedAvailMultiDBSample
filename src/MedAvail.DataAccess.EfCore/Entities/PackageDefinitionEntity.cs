@@ -5,9 +5,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace MedAvail.DataAccess.EfCore.Entities;
 
 /// <summary>
-/// EF Core entity for dbo.package_definition (MedAvailPackageManagementDb).
-/// Database-first mapping via data annotations. AuditID_MA is the SQL Server
-/// rowversion, mapped as a concurrency token.
+/// EF Core entity for package_definition (MedAvailPackageManagementDb).
+/// Database-first mapping via data annotations. AuditID_MA is the
+/// DB-managed audit column.
 /// </summary>
 [Table("package_definition")]
 public class PackageDefinitionEntity
@@ -54,8 +54,6 @@ public class PackageDefinitionEntity
     [Column("created_on")] public DateTime CreatedOn { get; set; }
     [Column("lot_code_source")] public int LotCodeSource { get; set; }
 
-    /// <summary>SQL Server rowversion (timestamp); EF concurrency token, DB-managed.</summary>
-    [Timestamp]
     [Column("AuditID_MA")]
     public byte[]? AuditId { get; set; }
 

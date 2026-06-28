@@ -3,12 +3,12 @@ using System;
 namespace MedAvail.Common.Models
 {
     /// <summary>
-    /// Database-agnostic representation of dbo.package_definition
+    /// Database-agnostic representation of package_definition
     /// (MedAvailPackageManagementDb). Shared by all data-access implementations
     /// so the business layer never depends on a specific ORM's entity type.
     ///
     /// package_definition_id is IDENTITY (DB-generated).
-    /// AuditId is the SQL Server rowversion column AuditID_MA (DB-managed).
+    /// AuditId maps to the AuditID_MA column (DB-managed).
     /// </summary>
     public sealed class PackageDefinitionDto
     {

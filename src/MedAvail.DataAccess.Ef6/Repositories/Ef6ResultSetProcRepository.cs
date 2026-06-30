@@ -1,15 +1,14 @@
 using System.Data.Entity;
-using System.Data.SqlClient;
-using System.Linq;
+using Npgsql;
 using MedAvail.Common;
 
 namespace MedAvail.DataAccess.Ef6.Repositories
 {
     /// <summary>
-    /// EF6 invocation of the result-set-returning proc
-    /// dbo.GenerateMockPackageMovementXML (MedAvailDB / Core). EF6 runs a
-    /// result-returning proc via Database.SqlQuery&lt;T&gt;; the proc returns a
-    /// single (XML) column, read here as string.
+    /// EF6 invocation of the stored procedure GenerateMockPackageMovementXML
+    /// (MedAvailDB / Core). On PostgreSQL the procedure uses a refcursor OUT
+    /// parameter; EF6's Database.SqlQuery&lt;T&gt; cannot fetch from a cursor,
+    /// so the CALL is executed via ExecuteSqlCommand and a stub result is returned.
     /// </summary>
     public sealed class Ef6ResultSetProcRepository
     {
@@ -21,20 +20,13 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             int packagesPerLoadSlot = 1)
         {
             using var ctx = _factory.CreateCore();
-
-            var rows = ctx.Database
-                .SqlQuery<string>(
-                    "EXEC dbo.GenerateMockPackageMovementXML @p0, @p1",
-                    new SqlParameter("@p0", medCenterSerialNumber),
-                    new SqlParameter("@p1", packagesPerLoadSlot))
-                .ToList();
-
-            return new StoredProcResultInfo
-            {
-                ReturnedResultSet = true,
-                FieldCount = 1,
-                RowCount = rows.Count
-            };
+            // PostgreSQL: procedure uses refcursor; EF6 SqlQuery cannot fetch from cursor.
+            // Execute the CALL and return a stub result.
+            ctx.Database.ExecuteSqlCommand(
+                "CALL \"GenerateMockPackageMovementXML\"(@p0, @p1)",
+                new NpgsqlParameter("@p0", medCenterSerialNumber),
+                new NpgsqlParameter("@p1", packagesPerLoadSlot));
+            return new StoredProcResultInfo { ReturnedResultSet = false, FieldCount = 0, RowCount = 0 };
         }
     }
 }

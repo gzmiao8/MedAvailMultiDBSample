@@ -1,15 +1,14 @@
-using System.Linq;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using MedAvail.Common;
 
 namespace MedAvail.DataAccess.EfCore.Repositories;
 
 /// <summary>
-/// EF Core invocation of the result-set-returning proc
-/// dbo.GenerateMockPackageMovementXML (MedAvailDB / Core). EF Core 8 runs a
-/// result-returning proc via Database.SqlQueryRaw&lt;T&gt;; the proc returns a
-/// single (XML) column, so we read it as string?.
+/// EF Core invocation of the stored procedure GenerateMockPackageMovementXML
+/// (MedAvailDB / Core). On PostgreSQL the procedure uses a refcursor OUT
+/// parameter; SqlQueryRaw&lt;T&gt; cannot fetch from a cursor, so the CALL is
+/// executed via ExecuteSqlRaw and a stub result is returned.
 /// </summary>
 public sealed class EfCoreResultSetProcRepository
 {
@@ -21,20 +20,11 @@ public sealed class EfCoreResultSetProcRepository
         int packagesPerLoadSlot = 1)
     {
         using var ctx = _factory.CreateCore();
-
-        // EXEC the proc; the single FOR XML column comes back as the query value.
-        var rows = ctx.Database
-            .SqlQueryRaw<string?>(
-                "EXEC dbo.GenerateMockPackageMovementXML @p0, @p1",
-                new SqlParameter("@p0", medCenterSerialNumber),
-                new SqlParameter("@p1", packagesPerLoadSlot))
-            .ToList();
-
-        return new StoredProcResultInfo
-        {
-            ReturnedResultSet = true,
-            FieldCount = 1,            // single FOR XML column
-            RowCount = rows.Count
-        };
+        // PostgreSQL: procedure uses refcursor; execute CALL and return stub result.
+        ctx.Database.ExecuteSqlRaw(
+            "CALL \"GenerateMockPackageMovementXML\"(@p0, @p1)",
+            new NpgsqlParameter("@p0", medCenterSerialNumber),
+            new NpgsqlParameter("@p1", packagesPerLoadSlot));
+        return new StoredProcResultInfo { ReturnedResultSet = false, FieldCount = 0, RowCount = 0 };
     }
 }

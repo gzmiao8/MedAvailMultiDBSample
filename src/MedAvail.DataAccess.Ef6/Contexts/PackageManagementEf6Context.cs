@@ -1,31 +1,31 @@
-using System.Data.Common;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using MedAvail.DataAccess.Ef6.Entities;
 
 namespace MedAvail.DataAccess.Ef6.Contexts
 {
     /// <summary>
-    /// EF6 context bound to MedAvailPackageManagementDb. The provider is registered
-    /// in code via Ef6SqlServerConfiguration. The context is constructed with an
-    /// existing DbConnection (owned by this context) so the connection string is
-    /// supplied by the shared connection-string provider.
+    /// EF Core context bound to MedAvailPackageManagementDb. The provider is
+    /// Npgsql (EF Core). The context is constructed with DbContextOptions so the
+    /// connection string is supplied by the shared connection-string provider.
     /// </summary>
-    [DbConfigurationType(typeof(Ef6SqlServerConfiguration))]
     public class PackageManagementEf6Context : DbContext
     {
-        public PackageManagementEf6Context(DbConnection connection, bool contextOwnsConnection)
-            : base(connection, contextOwnsConnection) { }
+        public PackageManagementEf6Context(DbContextOptions<PackageManagementEf6Context> options)
+            : base(options) { }
 
         public DbSet<PackageDefinitionEf6> PackageDefinitions { get; set; } = null!;
         public DbSet<PackageIdMapEf6> PackageIdMaps { get; set; } = null!;
 
-        protected override void OnModelCreating(DbModelBuilder modelBuilder)
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            // No EdmMetadata table / migrations history checks — database-first.
-            Database.SetInitializer<PackageManagementEf6Context>(null);
+            modelBuilder.Entity<PackageIdMapEf6>().HasNoKey().ToTable("package_id_map");
 
-            modelBuilder.Entity<PackageDefinitionEf6>()
-                .Property(p => p.PackageSize).HasPrecision(12, 3);
+            modelBuilder.Entity<PackageDefinitionEf6>(e =>
+            {
+                e.Property(p => p.PackageSize).HasColumnType("decimal(12,3)");
+                // Replace [Timestamp] AuditId with xmin (PostgreSQL system column)
+                e.Property(p => p.AuditId).HasColumnName("xmin").IsRowVersion();
+            });
 
             base.OnModelCreating(modelBuilder);
         }

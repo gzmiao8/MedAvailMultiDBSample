@@ -52,7 +52,7 @@ public sealed class EfCorePackageDefinitionRepository : IPackageDefinitionReposi
         using var ctx = _factory.CreatePackageManagement();
         var entity = ToEntity(definition);
         entity.PackageDefinitionId = 0; // identity, DB-assigned
-        entity.AuditId = null;          // rowversion, DB-assigned
+        // xmin is a PostgreSQL system column — not settable by the application
         ctx.PackageDefinitions.Add(entity);
         ctx.SaveChanges();
         return entity.PackageDefinitionId;
@@ -106,7 +106,8 @@ public sealed class EfCorePackageDefinitionRepository : IPackageDefinitionReposi
         CreatedBy = e.CreatedBy,
         CreatedOn = e.CreatedOn,
         LotCodeSource = e.LotCodeSource,
-        AuditId = e.AuditId,
+        // Convert uint xmin to byte[] for the DTO (maintains byte[]? AuditId contract)
+        AuditId = BitConverter.GetBytes(e.AuditId),
         Notes = e.Notes,
         PackageDefinitionTypeId = e.PackageDefinitionTypeId,
         IsDemoPackage = e.IsDemoPackage
@@ -151,6 +152,7 @@ public sealed class EfCorePackageDefinitionRepository : IPackageDefinitionReposi
         CreatedBy = d.CreatedBy,
         CreatedOn = d.CreatedOn,
         LotCodeSource = d.LotCodeSource,
+        // xmin is DB-managed; do not assign from DTO
         Notes = d.Notes,
         PackageDefinitionTypeId = d.PackageDefinitionTypeId,
         IsDemoPackage = d.IsDemoPackage

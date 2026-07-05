@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using System.Data.Entity;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 using MedAvail.Common.Models;
 using MedAvail.Common.Repositories;
 using MedAvail.DataAccess.Ef6.Entities;
@@ -8,8 +8,8 @@ using MedAvail.DataAccess.Ef6.Entities;
 namespace MedAvail.DataAccess.Ef6.Repositories
 {
     /// <summary>
-    /// EF6 implementation of IPackageDefinitionRepository against
-    /// MedAvailPackageManagementDb. Maps EF6 entities to the shared DTOs.
+    /// EF Core implementation of IPackageDefinitionRepository against
+    /// MedAvailPackageManagementDb. Maps EF Core entities to the shared DTOs.
     /// </summary>
     public sealed class Ef6PackageDefinitionRepository : IPackageDefinitionRepository
     {
@@ -50,7 +50,7 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             using var ctx = _factory.CreatePackageManagement();
             var e = ToEntity(definition);
             e.PackageDefinitionId = 0;
-            e.AuditId = null;
+            // xmin is a PostgreSQL system column — not settable by the application
             ctx.PackageDefinitions.Add(e);
             ctx.SaveChanges();
             return e.PackageDefinitionId;
@@ -104,7 +104,8 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             CreatedBy = e.CreatedBy,
             CreatedOn = e.CreatedOn,
             LotCodeSource = e.LotCodeSource,
-            AuditId = e.AuditId,
+            // Convert uint xmin to byte[] for the DTO (maintains byte[]? AuditId contract)
+            AuditId = System.BitConverter.GetBytes(e.AuditId),
             Notes = e.Notes,
             PackageDefinitionTypeId = e.PackageDefinitionTypeId,
             IsDemoPackage = e.IsDemoPackage
@@ -149,6 +150,7 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             CreatedBy = d.CreatedBy,
             CreatedOn = d.CreatedOn,
             LotCodeSource = d.LotCodeSource,
+            // xmin is DB-managed; do not assign from DTO
             Notes = d.Notes,
             PackageDefinitionTypeId = d.PackageDefinitionTypeId,
             IsDemoPackage = d.IsDemoPackage

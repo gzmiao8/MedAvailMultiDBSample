@@ -5,8 +5,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace MedAvail.DataAccess.Ef6.Entities
 {
     /// <summary>
-    /// EF6 entity for dbo.package_definition (MedAvailPackageManagementDb).
-    /// AuditID_MA is the SQL Server rowversion, mapped as an EF6 concurrency token.
+    /// EF Core entity for dbo.package_definition (MedAvailPackageManagementDb).
+    /// xmin is the PostgreSQL system column used as a concurrency token
+    /// (replaces SQL Server rowversion AuditID_MA).
     /// </summary>
     [Table("package_definition")]
     public class PackageDefinitionEf6
@@ -53,9 +54,9 @@ namespace MedAvail.DataAccess.Ef6.Entities
         [Column("created_on")] public DateTime CreatedOn { get; set; }
         [Column("lot_code_source")] public int LotCodeSource { get; set; }
 
-        [Timestamp]
-        [Column("AuditID_MA")]
-        public byte[]? AuditId { get; set; }
+        /// <summary>PostgreSQL xmin system column; used as EF concurrency token.</summary>
+        [Column("xmin")]
+        public uint AuditId { get; set; }
 
         [Column("notes")] public string? Notes { get; set; }
         [Column("package_definition_type_id")] public int PackageDefinitionTypeId { get; set; }

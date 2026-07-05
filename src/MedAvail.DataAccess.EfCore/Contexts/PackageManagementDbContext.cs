@@ -24,13 +24,15 @@ public class PackageManagementDbContext : DbContext
         // silent truncation warnings.
         modelBuilder.Entity<PackageDefinitionEntity>(e =>
         {
-            e.Property(p => p.PackageHeight).HasColumnType("decimal(5,2)");
-            e.Property(p => p.PackageWidth).HasColumnType("decimal(5,2)");
-            e.Property(p => p.PackageLength).HasColumnType("decimal(5,2)");
-            e.Property(p => p.CapDiameter).HasColumnType("decimal(5,2)");
-            e.Property(p => p.CapLength).HasColumnType("decimal(5,2)");
-            e.Property(p => p.Weight).HasColumnType("decimal(5,2)");
-            e.Property(p => p.PackageSize).HasColumnType("decimal(12,3)");
+            e.Property(p => p.PackageHeight).HasColumnName("package_height").HasColumnType("decimal(5,2)");
+            e.Property(p => p.PackageWidth).HasColumnName("package_width").HasColumnType("decimal(5,2)");
+            e.Property(p => p.PackageLength).HasColumnName("package_length").HasColumnType("decimal(5,2)");
+            e.Property(p => p.CapDiameter).HasColumnName("cap_diameter").HasColumnType("decimal(5,2)");
+            e.Property(p => p.CapLength).HasColumnName("cap_length").HasColumnType("decimal(5,2)");
+            e.Property(p => p.Weight).HasColumnName("weight").HasColumnType("decimal(5,2)");
+            e.Property(p => p.PackageSize).HasColumnName("package_size").HasColumnType("decimal(12,3)");
+            // xmin is the PostgreSQL system column used as the concurrency token.
+            e.Property(p => p.AuditId).HasColumnName("xmin").IsRowVersion();
         });
 
         base.OnModelCreating(modelBuilder);

@@ -1,15 +1,17 @@
-using System.Data.Entity;
-using System.Data.SqlClient;
-using System.Linq;
+using System;
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using NpgsqlTypes;
 using MedAvail.Common;
 
 namespace MedAvail.DataAccess.Ef6.Repositories
 {
     /// <summary>
-    /// EF6 invocation of the result-set-returning proc
-    /// dbo.GenerateMockPackageMovementXML (MedAvailDB / Core). EF6 runs a
-    /// result-returning proc via Database.SqlQuery&lt;T&gt;; the proc returns a
-    /// single (XML) column, read here as string.
+    /// EF Core invocation of the result-set-returning procedure
+    /// medavaildb_dbo.generatemockpackagemovementxml (MedAvailDB / Core).
+    /// The PostgreSQL target is a PROCEDURE with an INOUT REFCURSOR parameter;
+    /// it must be called via CALL inside a transaction, then the cursor is fetched.
     /// </summary>
     public sealed class Ef6ResultSetProcRepository
     {
@@ -21,20 +23,42 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             int packagesPerLoadSlot = 1)
         {
             using var ctx = _factory.CreateCore();
+            var conn = (NpgsqlConnection)ctx.Database.GetDbConnection();
+            if (conn.State != ConnectionState.Open)
+                conn.Open();
 
-            var rows = ctx.Database
-                .SqlQuery<string>(
-                    "EXEC dbo.GenerateMockPackageMovementXML @p0, @p1",
-                    new SqlParameter("@p0", medCenterSerialNumber),
-                    new SqlParameter("@p1", packagesPerLoadSlot))
-                .ToList();
-
-            return new StoredProcResultInfo
+            using var tx = conn.BeginTransaction();
+            try
             {
-                ReturnedResultSet = true,
-                FieldCount = 1,
-                RowCount = rows.Count
-            };
+                using var callCmd = conn.CreateCommand();
+                callCmd.Transaction = tx;
+                callCmd.CommandText = "CALL medavaildb_dbo.generatemockpackagemovementxml(@p_medcenterserialnumber, @p_numberofpackagesperloadslot, @p_result_cursor)";
+                callCmd.Parameters.Add(new NpgsqlParameter("p_medcenterserialnumber", NpgsqlDbType.Citext) { Value = medCenterSerialNumber });
+                callCmd.Parameters.Add(new NpgsqlParameter("p_numberofpackagesperloadslot", NpgsqlDbType.Integer) { Value = packagesPerLoadSlot });
+                callCmd.Parameters.Add(new NpgsqlParameter("p_result_cursor", NpgsqlDbType.Refcursor)
+                {
+                    Direction = ParameterDirection.InputOutput,
+                    Value = "result_cursor"
+                });
+                callCmd.ExecuteNonQuery();
+
+                using var fetchCmd = conn.CreateCommand();
+                fetchCmd.Transaction = tx;
+                fetchCmd.CommandText = "FETCH ALL IN \"result_cursor\"";
+                using var reader = fetchCmd.ExecuteReader();
+
+                var info = new StoredProcResultInfo
+                {
+                    ReturnedResultSet = true,
+                    FieldCount = reader.FieldCount
+                };
+                while (reader.Read()) info.RowCount++;
+                return info;
+            }
+            finally
+            {
+                tx.Rollback();
+            }
         }
     }
 }

@@ -1,6 +1,5 @@
 using System;
-using System.Data.Entity;
-using System.Data.Entity.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using MedAvail.Common;
 using MedAvail.Common.Models;
@@ -13,8 +12,8 @@ using MedAvail.TestRunner.Harness;
 namespace MedAvail.TestRunner.Tests;
 
 /// <summary>
-/// EF6 (EntityFramework 6.5.x, running cross-platform on .NET 8) tests: CRUD,
-/// queries, and rowversion-based optimistic concurrency (DbUpdateConcurrencyException).
+/// EF Core (Npgsql) tests for the Ef6 project layer: CRUD, queries, and
+/// xmin-based optimistic concurrency (DbUpdateConcurrencyException).
 /// Self-seeding and re-runnable; created rows are left in place.
 /// </summary>
 public sealed class Ef6Tests
@@ -58,7 +57,7 @@ public sealed class Ef6Tests
             var row = repo.GetById(id);
             Assert.True(row is not null, "inserted row should be retrievable");
             Assert.Equal(marker, row!.ProductName, "product_name should round-trip");
-            Assert.True(row.AuditId is { Length: 8 }, "rowversion should be 8 bytes");
+            Assert.True(row.AuditId is { Length: 4 }, "xmin should be 4 bytes (uint)");
         });
 
         harness.Run("Delete package_definition", cat, "Ef6", () =>
@@ -104,7 +103,7 @@ public sealed class Ef6Tests
         var repo = new Ef6PackageIdMapRepository(_factory);
         var packageId = 2_000_000_000 + _rng.Next(1, 90_000_000);
 
-        harness.Run("Insert row (ExecuteSqlCommand)", cat, "Ef6", () =>
+        harness.Run("Insert row (ExecuteSqlInterpolated)", cat, "Ef6", () =>
         {
             Assert.Equal(1, repo.Insert(new PackageIdMapDto { PackageId = packageId, PackageGuid = Guid.NewGuid().ToString() }),
                 "insert should affect one row");
@@ -132,7 +131,7 @@ public sealed class Ef6Tests
         const string cat = "TypeFidelity";
         var id = 0;
 
-        harness.Run("EF6 throws on stale rowversion", cat, "Ef6", () =>
+        harness.Run("EF Core throws on stale xmin", cat, "Ef6", () =>
         {
             _seeder.EnsurePackageDefinitionLookups();
 
@@ -163,7 +162,7 @@ public sealed class Ef6Tests
             {
                 threw = true;
             }
-            Assert.True(threw, "EF6 should throw DbUpdateConcurrencyException on a stale rowversion");
+            Assert.True(threw, "EF Core should throw DbUpdateConcurrencyException on a stale xmin");
         });
     }
 

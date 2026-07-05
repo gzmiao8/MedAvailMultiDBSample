@@ -6,8 +6,8 @@ namespace MedAvail.DataAccess.EfCore.Entities;
 
 /// <summary>
 /// EF Core entity for dbo.package_definition (MedAvailPackageManagementDb).
-/// Database-first mapping via data annotations. AuditID_MA is the SQL Server
-/// rowversion, mapped as a concurrency token.
+/// Database-first mapping via data annotations. xmin is the PostgreSQL system
+/// column used as a concurrency token (replaces SQL Server rowversion AuditID_MA).
 /// </summary>
 [Table("package_definition")]
 public class PackageDefinitionEntity
@@ -54,10 +54,9 @@ public class PackageDefinitionEntity
     [Column("created_on")] public DateTime CreatedOn { get; set; }
     [Column("lot_code_source")] public int LotCodeSource { get; set; }
 
-    /// <summary>SQL Server rowversion (timestamp); EF concurrency token, DB-managed.</summary>
-    [Timestamp]
-    [Column("AuditID_MA")]
-    public byte[]? AuditId { get; set; }
+    /// <summary>PostgreSQL xmin system column; used as EF concurrency token (replaces SQL Server rowversion).</summary>
+    [Column("xmin")]
+    public uint AuditId { get; set; }
 
     [Column("notes")] public string? Notes { get; set; }
     [Column("package_definition_type_id")] public int PackageDefinitionTypeId { get; set; }
